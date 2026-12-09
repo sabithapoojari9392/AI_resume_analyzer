@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Resume Analyzer</title>
+<meta name="claude:search" content="A resume checker. Paste your resume and an optional job description to get a 0–100 score, ATS-style structure checks, weak-wording and measurable-results feedback, keyword gaps, and a marked-up copy of your resume. Runs in the browser. Similar to resume scanners and ATS score checkers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --desk:#E4EAF1;--sheet:#FFFFFF;--ink:#16233B;--ink2:#4A5870;--line:#C9D3DF;
+  --pen:#0E7C86;--good:#1C7A52;--warn:#B45309;--bad:#C0392B;
+  --hl-weak:#FFE066;--hl-metric:#B9EBCF;--chip:#EEF2F7;
+  --sans:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  color-scheme:light;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --desk:#0F1724;--sheet:#192335;--ink:#E8EEF7;--ink2:#9FB0C8;--line:#2D3B52;
+  --pen:#4FC3CC;--good:#58C896;--warn:#F2A154;--bad:#F07A6B;
+  --hl-weak:#6B5A12;--hl-metric:#1F5A3F;--chip:#223049;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --desk:#0F1724;--sheet:#192335;--ink:#E8EEF7;--ink2:#9FB0C8;--line:#2D3B52;
+  --pen:#4FC3CC;--good:#58C896;--warn:#F2A154;--bad:#F07A6B;
+  --hl-weak:#6B5A12;--hl-metric:#1F5A3F;--chip:#223049;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:400 16px/1.55 var(--sans)}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 56px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.brand i{font-style:normal;background:var(--hl-weak);padding:0 .25em;border-radius:3px}
+.privacy{color:var(--ink2);font-size:14px}
+h1{font-size:clamp(34px,6vw,64px);line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:36px 0 14px;max-width:16ch}
+.lede{max-width:56ch;color:var(--ink2);font-size:18px;margin:0 0 32px}
+.grid{display:grid;gap:20px;grid-template-columns:1fr}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:22px}
+label{display:block;font-weight:600;margin:0 0 6px}
+.hint{font-weight:400;color:var(--ink2);font-size:14px}
+textarea{width:100%;font:400 15px/1.5 var(--serif);color:var(--ink);background:var(--desk);border:1px solid var(--line);border-radius:4px;padding:12px;resize:vertical}
+#resume{min-height:320px}#jd{min-height:120px}
+textarea:focus-visible,button:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+button{font:600 15px var(--sans);border-radius:4px;padding:11px 18px;cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink)}
+button.go{background:var(--ink);color:var(--sheet)}
+button:hover{opacity:.88}
+.err{color:var(--bad);font-size:14px;margin:10px 0 0;min-height:1em}
+.empty{color:var(--ink2)}
+.empty h2{color:var(--ink);font-size:22px;margin:0 0 8px}
+.empty ul{padding-left:18px;margin:10px 0 0}
+.top{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.ring{position:relative;width:132px;height:132px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;font-weight:800;letter-spacing:-.03em}
+.verdict{font-size:20px;font-weight:600;line-height:1.3;max-width:26ch}
+h3{font-size:17px;margin:28px 0 10px}
+.bar{display:grid;grid-template-columns:130px 1fr 54px;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.track{height:8px;background:var(--desk);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.bar span:last-child{text-align:right;color:var(--ink2)}
+.find{border-left:4px solid var(--line);padding:2px 0 2px 12px;margin:12px 0}
+.find.bad{border-color:var(--bad)}.find.warn{border-color:var(--warn)}.find.ok{border-color:var(--good)}
+.find b{display:block}.find span{color:var(--ink2);font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--chip);border-radius:99px;padding:3px 11px;font-size:14px}
+.chip.miss{border:1px dashed var(--bad);background:transparent}
+.chip.hit{border:1px solid var(--good);background:transparent}
+.marked{font:400 15px/1.7 var(--serif);white-space:pre-wrap;background:var(--desk);border:1px solid var(--line);border-radius:4px;padding:14px;max-height:380px;overflow:auto}
+mark{color:inherit;border-radius:2px;padding:0 2px}
+mark.w{background:var(--hl-weak)}mark.m{background:var(--hl-metric)}
+.legend{font-size:13px;color:var(--ink2);margin:0 0 8px}
+@media(max-width:520px){.bar{grid-template-columns:100px 1fr 46px}}
+@media(prefers-reduced-motion:no-preference){.fill{transition:width .6s ease}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">AI Resume <i>Analyzer</i></div><div class="privacy">Your text stays in this browser tab. Nothing is uploaded.</div></header>
+<h1>See what a recruiter sees in your resume.</h1>
+<p class="lede">Paste your resume, add a job description if you have one, and get a score, specific fixes, and a marked-up copy.</p>
+
+<div class="grid">
+<section class="sheet" aria-label="Your documents">
+  <label for="resume">Resume text <span class="hint">(copy from your PDF or Word file)</span></label>
+  <textarea id="resume" placeholder="Paste your resume here"></textarea>
+  <div style="height:16px"></div>
+  <label for="jd">Job description <span class="hint">(optional, enables keyword matching)</span></label>
+  <textarea id="jd" placeholder="Paste the job posting here"></textarea>
+  <div class="row">
+    <button class="go" id="run">Analyze resume</button>
+    <button id="sample">Load sample</button>
+    <button id="clear">Clear</button>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+</section>
+
+<section class="sheet" id="out" aria-live="polite" aria-label="Analysis results">
+  <div class="empty">
+    <h2>Your report appears here</h2>
+    <p>The analyzer checks five things:</p>
+    <ul>
+      <li>Contact details and standard sections</li>
+      <li>Bullets that start with strong verbs</li>
+      <li>Measurable results (numbers, %, $)</li>
+      <li>Weak wording and filler phrases</li>
+      <li>Length, plus keyword match against the job description</li>
+    </ul>
+  </div>
+</section>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const STOP=new Set("the and for with that this from you your our are will have has been their they them who what when where which while into over under about across such also more most other than then these those can may per via its not but all any each new use using used etc job role team work works working experience years year ability strong skills skill including include required preferred responsibilities requirements candidate company looking join help part within through well must should able good great plus both being".split(" "));
+const VERBS=new Set("led built launched reduced increased designed developed created managed delivered improved drove automated optimized implemented negotiated scaled shipped analyzed mentored architected grew saved generated streamlined established owned migrated cut won ran wrote taught trained founded coordinated resolved secured".split(" "));
+const WEAK="responsible for|duties included|worked on|helped(?: to)?|assisted(?: with| in)?|participated in|tasked with|team player|hard[- ]working|detail[- ]oriented|results[- ]driven|go-getter|self-starter|synergy|references available upon request";
+const METRIC="\\$\\s?\\d[\\d,.]*\\s?[kKmMbB]?\\b|\\b\\d[\\d,.]*\\s?%|\\b\\d+(?:\\.\\d+)?\\s?[xX]\\b|\\b\\d{2,}[\\d,]*\\+?\\s(?:users|customers|clients|engineers|people|members|requests|projects|teams|reports|hours|days|stores|employees|accounts)";
+const SECTIONS={summary:/^(professional\s+)?(summary|profile|objective|about( me)?)$/i,experience:/^((work|professional)\s+)?(experience|employment( history)?|work history)$/i,education:/^education( and training)?$/i,skills:/^(technical\s+|key\s+)?skills( & tools| and tools)?$/i};
+
+function analyze(text,jd){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const words=(text.match(/\b[\w'’+#.-]+\b/g)||[]).length;
+  const F=[];const C=[];
+  // contact
+  const email=/[\w.+-]+@[\w-]+\.[\w.-]+/.test(text),phone=/(\+?\d[\d\s().-]{8,}\d)/.test(text),link=/linkedin\.com|github\.com|portfolio|behance\.net/i.test(text);
+  const cg=(email?4:0)+(phone?3:0)+(link?3:0);C.push(["Contact details",cg,10]);
+  const miss=[!email&&"email",!phone&&"phone number",!link&&"LinkedIn or portfolio link"].filter(Boolean);
+  if(miss.length)F.push({l:miss.length>1?"bad":"warn",t:"Add missing contact details",d:"Not found: "+miss.join(", ")+". Recruiters and ATS tools look for these near the top."});
+  else F.push({l:"ok",t:"Contact details are complete",d:"Email, phone and a profile link were all found."});
+  // sections
+  const found={};for(const l of lines){if(l.length>40)continue;const h=l.replace(/[:\s]+$/,"");for(const k in SECTIONS)if(SECTIONS[k].test(h))found[k]=1}
+  const pts={experience:6,education:4,skills:5,summary:3};let sg=0;for(const k in pts)if(found[k])sg+=pts[k];
+  const bl=lines.filter(l=>/^[-•*–·▪●]\s*/.test(l)).map(l=>l.replace(/^[-•*–·▪●]\s*/,""));
+  let bullets=bl,fallback=false;if(bl.length<3){bullets=lines.filter(l=>l.split(/\s+/).length>=8&&l.length<260);fallback=true}
+  if(bl.length>=5)sg+=2;C.push(["Structure",Math.min(sg,20),20]);
+  const ms=Object.keys(pts).filter(k=>!found[k]);
+  if(ms.length)F.push({l:found.experience&&found.education?"warn":"bad",t:"Add standard section headings",d:"Missing: "+ms.join(", ")+". Use plain headings such as Experience, Education and Skills so ATS software can sort your content."});
+  else F.push({l:"ok",t:"All standard sections found",d:"Summary, experience, education and skills are clearly labeled."});
+  if(fallback)F.push({l:"warn",t:"Use bullet points for achievements",d:"Fewer than 3 bulleted lines were found. Short bullets that each describe one result are easier to scan."});
+  // impact
+  const mre=new RegExp(METRIC,"i");const withM=bullets.filter(b=>mre.test(b)).length;
+  const withV=bullets.filter(b=>{const w=(b.match(/^[A-Za-z]+/)||[""])[0].toLowerCase();return VERBS.has(w)||(w.length>3&&/ed$/.test(w))}).length;
+  const n=Math.max(bullets.length,1);const mr=withM/n,vr=withV/n;
+  C.push(["Measurable results",Math.round(Math.min(1,mr/.5)*15),15]);C.push(["Action verbs",Math.round(Math.min(1,vr/.8)*10),10]);
+  if(mr<.3)F.push({l:"bad",t:"Add numbers to your achievements",d:withM+" of "+bullets.length+" bullets include a number, percentage or dollar amount. Aim for about half. Example: “Cut report time from 4 hours to 30 minutes.”"});
+  else F.push({l:"ok",t:"Good use of measurable results",d:withM+" of "+bullets.length+" bullets include a number."});
+  if(vr<.6)F.push({l:"warn",t:"Start bullets with strong verbs",d:"Only "+withV+" of "+bullets.length+" bullets open with an action verb such as Led, Built or Reduced."});
+  // language
+  const wk=[...new Set((text.match(new RegExp(WEAK,"gi"))||[]).map(s=>s.toLowerCase()))];
+  const pr=(text.match(/\b(I|my|me)\b/g)||[]).length;
+  C.push(["Wording",Math.max(0,20-wk.length*3-Math.min(6,pr)),20]);
+  if(wk.length)F.push({l:wk.length>2?"bad":"warn",t:"Replace weak or filler phrases",d:"Found: "+wk.slice(0,5).map(s=>"“"+s+"”").join(", ")+". Say what you did and what changed instead."});
+  if(pr>2)F.push({l:"warn",t:"Drop first-person pronouns",d:"“I”, “my” and “me” appear "+pr+" times. Resumes read tighter without them."});
+  if(!wk.length&&pr<=2)F.push({l:"ok",t:"Clean, direct wording",d:"No filler phrases or pronouns flagged."});
+  // length
+  const lg=words>=350&&words<=800?10:(words>=200&&words<=1000)?6:2;C.push(["Length",lg,10]);
+  if(words<350)F.push({l:words<200?"bad":"warn",t:"Resume is short ("+words+" words)",d:"Most strong resumes run 350–800 words. Add detail on scope, tools and outcomes."});
+  else if(words>800)F.push({l:words>1000?"bad":"warn",t:"Resume is long ("+words+" words)",d:"Trim to the most relevant roles and cut bullets older than about 10 years."});
+  else F.push({l:"ok",t:"Length is in a good range",d:words+" words."});
+  // keywords
+  let kw=null;
+  if(jd.trim().length>30){
+    const cnt={};(jd.toLowerCase().match(/[a-z][a-z+#.\-]{2,}/g)||[]).forEach(w=>{w=w.replace(/[.\-]+$/,"");if(w.length>2&&!STOP.has(w))cnt[w]=(cnt[w]||0)+1});
+    const top=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]||b.length-a.length).slice(0,20);
+    const low=text.toLowerCase();const hit=top.filter(k=>low.includes(k)),mis=top.filter(k=>!low.includes(k));
+    kw={hit,mis};C.push(["Keyword match",Math.round(hit.length/Math.max(top.length,1)*15),15]);
+    if(mis.length>top.length/2)F.push({l:"bad",t:"Many job keywords are missing",d:"Your resume covers "+hit.length+" of the "+top.length+" most repeated terms in the posting. Work in the ones that truly apply to you."});
+    else if(mis.length)F.push({l:"warn",t:"Some job keywords are missing",d:mis.length+" frequent terms from the posting do not appear in your resume."});
+    else F.push({l:"ok",t:"Strong keyword match",d:"Your resume covers the most repeated terms in the posting."});
+  }
+  const got=C.reduce((a,c)=>a+c[1],0),max=C.reduce((a,c)=>a+c[2],0);
+  const order={bad:0,warn:1,ok:2};F.sort((a,b)=>order[a.l]-order[b.l]);
+  return{score:Math.round(got/max*100),C,F,kw,hl:esc(text).replace(new RegExp("("+WEAK+")|("+METRIC+")","gi"),(m,w)=>w?'<mark class="w">'+m+"</mark>":'<mark class="m">'+m+"</mark>")};
+}
+
+function colorFor(r){return r>=.75?"var(--good)":r>=.5?"var(--warn)":"var(--bad)"}
+function render(r){
+  const C2=2*Math.PI*56,off=C2*(1-r.score/100);
+  const verdict=r.score>=80?"Strong. Recruiters and ATS filters should read this well.":r.score>=60?"Solid base. A few fixes will lift it.":"Needs work. Start with the red items below.";
+  let h='<div class="top"><div class="ring"><svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true"><circle cx="66" cy="66" r="56" fill="none" stroke="var(--desk)" stroke-width="12"/><circle cx="66" cy="66" r="56" fill="none" stroke="'+colorFor(r.score/100)+'" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+C2+'" stroke-dashoffset="'+off+'"/></svg><b>'+r.score+'</b></div><div class="verdict">'+verdict+'</div></div>';
+  h+="<h3>Score breakdown</h3>"+r.C.map(c=>'<div class="bar"><span>'+c[0]+'</span><div class="track"><div class="fill" style="width:'+Math.round(c[1]/c[2]*100)+"%;background:"+colorFor(c[1]/c[2])+'"></div></div><span>'+c[1]+"/"+c[2]+"</span></div>").join("");
+  h+="<h3>What to fix</h3>"+r.F.map(f=>'<div class="find '+f.l+'"><b>'+esc(f.t)+"</b><span>"+esc(f.d)+"</span></div>").join("");
+  if(r.kw){h+="<h3>Keywords from the job description</h3><div class=\"chips\">"+r.kw.hit.map(k=>'<span class="chip hit">'+esc(k)+"</span>").join("")+r.kw.mis.map(k=>'<span class="chip miss">'+esc(k)+"</span>").join("")+'</div><p class="legend" style="margin-top:8px">Solid outline: found in your resume. Dashed red outline: missing.</p>'}
+  h+='<h3>Marked-up resume</h3><p class="legend"><mark class="w">Yellow</mark> is weak wording. <mark class="m">Green</mark> is a measurable result.</p><div class="marked">'+r.hl+"</div>";
+  $("out").innerHTML=h;
+}
+$("run").onclick=()=>{
+  const t=$("resume").value;
+  if(t.trim().split(/\s+/).length<40){$("err").textContent="Paste at least a few lines of your resume (about 40 words) to get a useful report.";return}
+  $("err").textContent="";render(analyze(t,$("jd").value));
+  if(innerWidth<960)$("out").scrollIntoView({behavior:"smooth"});
+};
+$("clear").onclick=()=>{$("resume").value="";$("jd").value="";$("err").textContent=""};
+$("sample").onclick=()=>{
+  $("resume").value=`Priya Nair
+priya.nair@example.com | +91 98765 43210 | linkedin.com/in/priyanair
+
+Summary
+Hard-working software engineer and team player with 4 years of experience building web apps.
+
+Experience
+Software Engineer, Brightpath Labs (2021 – Present)
+- Responsible for the checkout service used by 120,000 customers
+- Built a caching layer that reduced page load time by 45%
+- Helped with migrating the billing system to a new payment provider
+- Worked on dashboards for the support team
+- Led a team of 3 engineers to ship a mobile app in 5 months
+
+Junior Developer, Kiteworks (2019 – 2021)
+- Assisted in writing unit tests for the API
+- Automated release notes, saving 6 hours per week
+
+Education
+B.Tech, Computer Science, Pune University (2019)
+
+Skills
+JavaScript, React, Node.js, SQL, Git`;
+  $("jd").value=`We are hiring a Frontend Engineer to build fast, accessible React applications. You will work with TypeScript, GraphQL and REST APIs, write tests, improve performance and collaborate with designers. Experience with React, TypeScript, accessibility and CI/CD is required.`;
+  $("err").textContent="";
+};
+</script>
+</body>
+</html>
